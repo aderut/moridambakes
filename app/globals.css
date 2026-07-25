@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cocoa: #2E3A55;
+  --color-crust: #3D4C70;
+  --color-butter: #E4EFFC;
+  --color-paprika: #98C5F6;
+  --color-paprika-dark: #4495EF;
+  --color-stamp: #2F5233;
+  --color-rose: #98C5F5;
+  --color-paper: #FDF6F0;
+
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-body: var(--font-work-sans), Arial, Helvetica, sans-serif;
+  --font-ticket: var(--font-space-mono), "Courier New", monospace;
+
+  /* Keep old variable names working for any component still using them */
+  --color-primary: #2E3A55;
+  --color-accent: #98C5F6;
+  --color-muted: #3D4C7099;
+}
+
+:root {
+  /* These three are referenced directly as var(--ink) / var(--line) / var(--bg)
+     across many components — defining them here re-themes those components too. */
+  --ink: #2E3A55;
+  --line: rgba(46, 58, 85, 0.15);
+  --bg: #FDF6F0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background-color: #FDF6F0;
+  color: #2E3A55;
+  font-family: var(--font-body);
+  width: 100%;
+  position: relative;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+}
+
+/* Perforated "order ticket" edge — the site's signature motif.
+   Add to any card/panel: className="ticket-edge" */
+.ticket-edge {
+  position: relative;
+  background: #FBF6EC;
+}
+.ticket-edge::before,
+.ticket-edge::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 14px;
+  background-image: radial-gradient(circle, #FBF6EC 5px, transparent 5.5px);
+  background-size: 20px 20px;
+  background-repeat: repeat-x;
+}
+.ticket-edge::before { top: -7px; }
+.ticket-edge::after { bottom: -7px; transform: rotate(180deg); }
+
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid currentColor;
+  border-radius: 9999px;
+  transform: rotate(-6deg);
+  letter-spacing: 0.08em;
+}
+
+@media print {
+  .no-print { display: none !important; }
+}
+
