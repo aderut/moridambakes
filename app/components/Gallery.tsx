@@ -27,6 +27,7 @@ export default function Gallery() {
                                 src={src}
                                 alt="Food"
                                 fill
+                                sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 17vw"
                                 className="object-cover"
                             />
                         </div>

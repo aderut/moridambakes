@@ -13,6 +13,7 @@ export default function AboutSplit() {
                                 src="/images/about-spread.jpg"
                                 alt="A cake, cupcakes, and small chops spread by Moridam Bakes"
                                 fill
+                                sizes="(max-width: 768px) 100vw, 50vw"
                                 className="object-cover"
                             />
                         </div>

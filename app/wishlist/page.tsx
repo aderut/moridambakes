@@ -37,7 +37,7 @@ export default function WishlistPage() {
               <div key={item.id} className="ticket-edge border border-cocoa/15 overflow-hidden">
                 <div className="relative aspect-[4/3] bg-butter/60">
                   {item.image ? (
-                    <Image src={item.image} alt={item.title} fill className="object-cover" />
+                    <Image src={item.image} alt={item.title} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-crust/40 text-xs font-display italic">
                       No photo

@@ -2,103 +2,66 @@ import { Resend } from "resend";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-type SelectedOptionDetail = {
-  group: string;
-  label: string;
-  price: number;
-};
-
-type OrderItem = {
+type OrderItemRow = {
   title: string;
   qty: number;
-
-  // final unit price (base + addons)
-  price: number;
-
-  // addon breakdown (optional but recommended)
-  basePrice?: number;
-  addonsTotal?: number;
-
-  // best for printing (what user picked)
-  selectedOptionDetails?: SelectedOptionDetail[];
-
-  // fallback if you only have this
-  selectedOptions?: Record<string, string[]>;
+  unit_price: number;
+  selected_options?: { group?: string; label?: string; price?: number }[] | null;
 };
 
-export async function sendOrderEmail(payload: {
+type OrderEmailPayload = {
   orderId: string;
+  orderNumber: string | number;
   fullName: string;
   phone: string;
+  email?: string | null;
   method: string;
-  address: string;
-  note?: string;
+  address?: string | null;
+  note?: string | null;
+  neededDate?: string | null;
   subtotal: number;
   deliveryFee: number;
   total: number;
-  items: OrderItem[];
-}) {
+  items: OrderItemRow[];
+};
+
+const formatMoney = (n: number) => `₦${Number(n || 0).toLocaleString()}`;
+
+function formatItemsText(items: OrderItemRow[]) {
+  return items
+    .map((i) => {
+      const lineTotal = Number(i.unit_price || 0) * Number(i.qty || 1);
+      const optionsLines = Array.isArray(i.selected_options)
+        ? i.selected_options
+            .filter((o) => o?.label)
+            .map((o) => {
+              const pricePart = Number(o.price || 0) > 0 ? ` +${formatMoney(o.price || 0)}` : "";
+              return `   - ${o.group ? o.group + ": " : ""}${o.label}${pricePart}`;
+            })
+        : [];
+
+      return [`• ${i.title} x${i.qty} — ${formatMoney(lineTotal)}`, ...optionsLines].join("\n");
+    })
+    .join("\n\n");
+}
+
+/** Notifies YOU (the bakery owner) that a new paid order came in. */
+export async function sendOrderEmail(payload: OrderEmailPayload) {
   const to = process.env.ORDERS_NOTIFY_EMAIL;
   if (!to) throw new Error("ORDERS_NOTIFY_EMAIL not set");
   if (!process.env.RESEND_API_KEY) throw new Error("RESEND_API_KEY not set");
 
-  const formatMoney = (n: number) => `₦${Number(n || 0).toLocaleString()}`;
-
-  function formatOptions(item: OrderItem) {
-    const lines: string[] = [];
-
-    // ✅ preferred: selectedOptionDetails
-    if (Array.isArray(item.selectedOptionDetails) && item.selectedOptionDetails.length > 0) {
-      for (const d of item.selectedOptionDetails) {
-        if (!d?.label) continue;
-        const pricePart = Number(d.price || 0) > 0 ? ` +${formatMoney(d.price)}` : "";
-        lines.push(`   - ${d.group}: ${d.label}${pricePart}`);
-      }
-      return lines.join("\n");
-    }
-
-    // ✅ fallback: selectedOptions object
-    if (item.selectedOptions && typeof item.selectedOptions === "object") {
-      const groups = Object.keys(item.selectedOptions);
-      for (const g of groups) {
-        const picks = item.selectedOptions[g] || [];
-        for (const label of picks) {
-          lines.push(`   - ${g}: ${label}`);
-        }
-      }
-      return lines.length ? lines.join("\n") : "";
-    }
-
-    return "";
-  }
-
-  const itemsLines = payload.items
-    .map((i) => {
-      const lineTotal = Number(i.price || 0) * Number(i.qty || 1);
-      const optionsBlock = formatOptions(i);
-
-      const breakdown =
-        Number(i.addonsTotal || 0) > 0 || Number(i.basePrice || 0) > 0
-          ? `   Base: ${formatMoney(i.basePrice || 0)} | Add-ons: ${formatMoney(i.addonsTotal || 0)}`
-          : "";
-
-      return [
-        `• ${i.title} x${i.qty} — ${formatMoney(lineTotal)}`,
-        breakdown ? breakdown : null,
-        optionsBlock ? `   Options:\n${optionsBlock}` : null,
-      ]
-        .filter(Boolean)
-        .join("\n");
-    })
-    .join("\n\n");
+  const itemsLines = formatItemsText(payload.items);
 
   const text = `New order received ✅
 
-Order ID: ${payload.orderId}
+Order: ${payload.orderNumber}
 Name: ${payload.fullName}
 Phone: ${payload.phone}
+Email: ${payload.email || "-"}
 Method: ${payload.method}
-Address: ${payload.address}
+Address: ${payload.address || "-"}
+Needed: ${payload.neededDate || "-"}
 Note: ${payload.note || "-"}
 
 Items:
@@ -112,7 +75,42 @@ Total: ${formatMoney(payload.total)}
   await resend.emails.send({
     from: "Moridam Orders <onboarding@resend.dev>",
     to,
-    subject: `New Order — ${formatMoney(payload.total)}`,
+    subject: `New Order ${payload.orderNumber} — ${formatMoney(payload.total)}`,
+    text,
+  });
+}
+
+/** Confirms the order directly with the customer who placed it. */
+export async function sendCustomerConfirmationEmail(payload: OrderEmailPayload) {
+  if (!payload.email) return; // nothing to send to
+  if (!process.env.RESEND_API_KEY) throw new Error("RESEND_API_KEY not set");
+
+  const itemsLines = formatItemsText(payload.items);
+
+  const text = `Hi ${payload.fullName},
+
+Thank you for your order! Here's a summary:
+
+Order: ${payload.orderNumber}
+Method: ${payload.method}${payload.method === "delivery" ? `\nAddress: ${payload.address || "-"}` : ""}
+Needed by: ${payload.neededDate || "-"}
+
+Items:
+${itemsLines}
+
+Subtotal: ${formatMoney(payload.subtotal)}
+Delivery: ${formatMoney(payload.deliveryFee || 0)}
+Total: ${formatMoney(payload.total)}
+
+We'll be in touch if we need anything else from you. Thank you for choosing Moridam Bakes!
+
+— Moridam Bakes
+`;
+
+  await resend.emails.send({
+    from: "Moridam Bakes <onboarding@resend.dev>",
+    to: payload.email,
+    subject: `Your Moridam Bakes order ${payload.orderNumber} is confirmed`,
     text,
   });
 }

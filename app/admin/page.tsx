@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import StatsPanel from "./StatsPanel";
+import OptimizeImages from "./OptimizeImages";
 
 const money = (n: any) => `₦${Number(n || 0).toLocaleString()}`;
 
@@ -108,7 +110,10 @@ export default function AdminDashboardPage() {
         const iJson = await iRes.json().catch(() => ({}));
         const rJson = await rRes.json().catch(() => ({}));
 
-        setOrders(Array.isArray(oJson) ? oJson : oJson?.orders ?? []);
+        const allOrders = Array.isArray(oJson) ? oJson : oJson?.orders ?? [];
+        // "pending_payment" = someone opened the pay step but never paid.
+        // Those are not real orders, so keep them out of every count here.
+        setOrders(allOrders.filter((o: any) => o.status !== "pending_payment"));
         setInquiries(iJson?.inquiries ?? []);
         setReviews(rJson?.reviews ?? []);
       } catch {
@@ -130,7 +135,12 @@ export default function AdminDashboardPage() {
     .slice(0, 5);
 
   // "Placed" — standard sales trend, last 6 months ending now
-  const placedData = buildMonthlyData(orders, (o) => new Date(o.created_at), 5, 0);
+  const placedData = buildMonthlyData(
+    orders.filter((o) => o.status !== "cancelled"),
+    (o) => new Date(o.created_at),
+    5,
+    0
+  );
 
   // "Needed" — upcoming workload, current month + next 5 months forward
   const neededData = buildMonthlyData(
@@ -149,7 +159,7 @@ export default function AdminDashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-paper text-cocoa px-10 py-10 font-body">
+    <div className="min-h-screen bg-paper text-cocoa px-4 sm:px-6 lg:px-10 py-10 font-body overflow-x-hidden">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-10">
         <div>
           <p className="font-ticket text-xs uppercase tracking-widest text-paprika-dark mb-2">Overview</p>
@@ -167,6 +177,9 @@ export default function AdminDashboardPage() {
           {digestMessage && <p className="mt-2 text-sm text-cocoa/60 max-w-[260px]">{digestMessage}</p>}
         </div>
       </div>
+
+      <OptimizeImages />
+      <StatsPanel />
 
       {loading ? (
         <p className="text-cocoa/40">Loading…</p>

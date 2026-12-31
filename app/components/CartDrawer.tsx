@@ -50,7 +50,7 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
                                 <div key={i.lineId} className="flex gap-4 pb-5 border-b border-dashed border-cocoa/15 last:border-0">
                                     <div className="relative h-16 w-16 rounded-lg overflow-hidden bg-butter/60 shrink-0 border border-cocoa/10">
                                         {i.image ? (
-                                            <Image src={i.image} alt={i.title} fill className="object-cover" />
+                                            <Image src={i.image} alt={i.title} fill sizes="96px" className="object-cover" />
                                         ) : (
                                             <div className="w-full h-full flex items-center justify-center text-crust/30 text-[10px] font-display italic">
                                                 No photo

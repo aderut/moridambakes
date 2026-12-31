@@ -69,7 +69,10 @@ export default function Navbar() {
                     ) : (
                         <button
                             type="button"
-                            onClick={() => setSearchOpen(true)}
+                            onClick={() => {
+                                setOpen(false);
+                                setSearchOpen(true);
+                            }}
                             className="h-10 w-10 rounded-full border border-cocoa/20 grid place-items-center hover:border-paprika hover:text-paprika transition-colors"
                             aria-label="Search the menu"
                         >
@@ -95,7 +98,10 @@ export default function Navbar() {
                     {/* Cart — opens drawer */}
                     <button
                         type="button"
-                        onClick={() => setCartOpen(true)}
+                        onClick={() => {
+                            setOpen(false);
+                            setCartOpen(true);
+                        }}
                         className="relative h-10 w-10 rounded-full border border-cocoa/20 grid place-items-center hover:border-paprika hover:text-paprika transition-colors"
                         aria-label="Cart"
                     >

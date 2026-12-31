@@ -32,6 +32,7 @@ export default function ServicesGrid() {
                                         src={s.img}
                                         alt={s.title}
                                         fill
+                                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                                         className="object-cover"
                                     />
                                     <div className="absolute inset-0 bg-cocoa/0 group-hover:bg-cocoa/10 transition" />

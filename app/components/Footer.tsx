@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Instagram, Facebook, Twitter, Youtube } from "lucide-react";
+import { Instagram, Facebook } from "lucide-react";
+
+function TiktokIcon() {
+    return (
+        <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
+            <path d="M16.6 5.82c-.98-.86-1.6-2.1-1.6-3.5h-3.2v13.3c0 1.5-1.22 2.72-2.72 2.72a2.72 2.72 0 0 1 0-5.44c.28 0 .55.04.8.12V9.68a5.9 5.9 0 0 0-.8-.06 5.92 5.92 0 1 0 5.92 5.92V8.4a7.06 7.06 0 0 0 4.12 1.32V6.53a4.8 4.8 0 0 1-2.52-.71Z" />
+        </svg>
+    );
+}
 
 export default function Footer() {
     return (
@@ -22,16 +30,14 @@ export default function Footer() {
                         </div>
 
                         <p className="mt-3 text-sm leading-6 max-w-[320px] text-paper/70">
-                            Bringing tasty meals, quality service, and beautiful presentation
-                            to your events and doorstep.
+                            I bake cakes and small chops for your events and doorstep.
                         </p>
 
                         {/* Social */}
                         <div className="mt-4 flex gap-2">
                             <SocialIcon href="#" label="Instagram" icon={<Instagram className="w-4 h-4" />} />
                             <SocialIcon href="#" label="Facebook" icon={<Facebook className="w-4 h-4" />} />
-                            <SocialIcon href="#" label="Twitter" icon={<Twitter className="w-4 h-4" />} />
-                            <SocialIcon href="#" label="YouTube" icon={<Youtube className="w-4 h-4" />} />
+                            <SocialIcon href="#" label="TikTok" icon={<TiktokIcon />} />
                         </div>
                     </div>
 

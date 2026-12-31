@@ -8,9 +8,11 @@ import { Menu, X } from "lucide-react";
 const NAV = [
     { href: "/admin", label: "Dashboard" },
     { href: "/admin/orders", label: "Orders" },
+    { href: "/admin/expenses", label: "Expenses" },
     { href: "/admin/inquiries", label: "Cake Inquiries" },
     { href: "/admin/reviews", label: "Reviews" },
     { href: "/admin/menu", label: "Menu" },
+    { href: "/admin/gallery", label: "Gallery" },
     { href: "/admin/newsletter", label: "Newsletter" },
 ];
 

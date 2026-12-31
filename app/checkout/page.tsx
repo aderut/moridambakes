@@ -1,5 +1,6 @@
 "use client";
 
+import { compressImage } from "@/app/lib/compressImage";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/app/cart/CartProvider";
@@ -136,12 +137,13 @@ export default function CheckoutPage() {
   const [uploadingReference, setUploadingReference] = useState(false);
   const [referenceUploadError, setReferenceUploadError] = useState<string | null>(null);
 
-  async function handleReferenceUpload(file: File | null) {
-    if (!file) return;
+  async function handleReferenceUpload(original: File | null) {
+    if (!original) return;
     setUploadingReference(true);
     setReferenceUploadError(null);
 
     try {
+      const file = await compressImage(original);
       const formData = new FormData();
       formData.append("file", file);
       const res = await fetch("/api/checkout/upload-reference", { method: "POST", body: formData });
@@ -309,45 +311,12 @@ export default function CheckoutPage() {
     return true;
   }, [fullName, phone, email, items, method, address, addressDetails, deliveryFee, grandTotal, neededDate, minNeededDate]);
 
-  async function placeOrderAfterPayment(reference: string) {
-    const payload = {
-      full_name: fullName,
-      phone,
-      method,
-      address: finalAddress,
-      note,
-      reference_media: referenceMediaUrl,
-      needed_date: neededDate,
-      items,
-      total: grandTotal,
-      subtotal: total,
-      delivery_fee: appliedDeliveryFee,
-      delivery_distance_km: method === "delivery" ? deliveryDistanceKm : null,
-      paid: true,
-      payment_provider: "paystack",
-      payment_reference: reference,
-    };
-
-    const res = await fetch("/api/checkout/place-order", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    const { json, text } = await safeJson(res);
-
-    if (!res.ok) {
-      console.error("ORDER API ERROR:", { status: res.status, body: json ?? text });
-      throw new Error(json?.error || `Order failed (HTTP ${res.status})`);
-    }
-
-    // ✅ clear cart
+  async function afterPaymentConfirmed(orderId: string, orderNumber: string | number, reference: string) {
     if (typeof clearCartFn === "function") clearCartFn();
 
-    // ✅ build WhatsApp link
     const whatsappTextNow = buildOrderDetailsText({
-      orderId: json.orderId ?? null,
-      orderNumber: json.orderNumber ?? null,
+      orderId: orderId ?? null,
+      orderNumber: orderNumber != null ? String(orderNumber) : null,
       method,
       fullName,
       phone,
@@ -362,11 +331,9 @@ export default function CheckoutPage() {
 
     const whatsappHrefNow = `https://wa.me/2348142517798?text=${encodeURIComponent(whatsappTextNow)}`;
 
-    // ✅ save for success page
-    sessionStorage.setItem("mc_last_order_number", String(json.orderNumber ?? json.orderId ?? ""));
+    sessionStorage.setItem("mc_last_order_number", String(orderNumber ?? orderId ?? ""));
     sessionStorage.setItem("mc_last_whatsapp_href", whatsappHrefNow);
 
-    // ✅ clear form
     setFullName("");
     setPhone("");
     setEmail("");
@@ -400,11 +367,42 @@ export default function CheckoutPage() {
     setPaying(true);
 
     try {
+      // ✅ Create the order FIRST, before any money moves. This is the fix
+      // for orders vanishing if the browser fails right after a successful
+      // payment — by the time Paystack even opens, the order already
+      // exists in the database (as "pending_payment").
+      const intentPayload = {
+        full_name: fullName,
+        phone,
+        email: email.trim(),
+        method,
+        address: finalAddress,
+        note,
+        reference_media: referenceMediaUrl,
+        needed_date: neededDate,
+        items,
+        total: grandTotal,
+        subtotal: total,
+        delivery_fee: appliedDeliveryFee,
+        delivery_distance_km: method === "delivery" ? deliveryDistanceKm : null,
+      };
+
+      const intentRes = await fetch("/api/checkout/create-order-intent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(intentPayload),
+      });
+      const { json: intentJson, text: intentText } = await safeJson(intentRes);
+
+      if (!intentRes.ok) {
+        throw new Error(intentJson?.error || intentText || "Could not start your order. Please try again.");
+      }
+
+      const { orderId, orderNumber, reference } = intentJson;
+
       await loadPaystackScript();
 
       const amountKobo = Math.round(Number(grandTotal) * 100);
-
-      // ✅ FIX: inline.js uses setup(), not newTransaction()
       const PaystackPop = window.PaystackPop;
 
       if (!PaystackPop || typeof PaystackPop.setup !== "function") {
@@ -416,26 +414,40 @@ export default function CheckoutPage() {
         email: email.trim(),
         amount: amountKobo,
         currency: "NGN",
+        ref: reference,
         metadata: {
           custom_fields: [
             { display_name: "Full Name", variable_name: "full_name", value: fullName },
             { display_name: "Phone", variable_name: "phone", value: phone },
             { display_name: "Method", variable_name: "method", value: method },
+            { display_name: "Order Number", variable_name: "order_number", value: String(orderNumber ?? "") },
           ],
         },
 
-        // ✅ callback MUST be a normal function
         callback: (response: any) => {
-          const ref = String(response?.reference ?? "").trim();
-          if (!ref) {
-            setError("Payment completed but no reference returned.");
-            setPaying(false);
-            return;
-          }
+          const ref = String(response?.reference ?? reference).trim();
 
           setLoading(true);
-          placeOrderAfterPayment(ref)
-            .catch((err: any) => setError(err?.message || "Payment succeeded but order save failed"))
+          fetch("/api/checkout/confirm-payment", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reference: ref }),
+          })
+            .then(async (res) => {
+              const { json, text } = await safeJson(res);
+              if (!res.ok) throw new Error(json?.error || text || "Could not confirm payment");
+              return afterPaymentConfirmed(orderId, orderNumber, ref);
+            })
+            .catch((err: any) => {
+              // Payment already succeeded with Paystack and the order already
+              // exists (pending_payment) — nothing is lost. Our webhook will
+              // confirm it automatically within moments even if this call
+              // failed, so this message is honest, not alarming.
+              setError(
+                err?.message ||
+                  `Payment received! We're confirming your order — if you don't hear from us shortly, message us on WhatsApp with reference ${ref}.`
+              );
+            })
             .finally(() => {
               setLoading(false);
               setPaying(false);

@@ -132,6 +132,7 @@ export async function POST(req: Request) {
 
     await sendOrderEmail({
       orderId: order.id,
+      orderNumber: order.order_number ?? order.id,
       fullName,
       phone,
       method,
@@ -140,7 +141,7 @@ export async function POST(req: Request) {
       subtotal,
       deliveryFee: 0,
       total,
-      items: cleanItems,
+      items: cleanItems.map((i) => ({ title: i.title, qty: i.qty, unit_price: i.price, selected_options: i.selectedOptionDetails })),
     });
 
     return NextResponse.json({ ok: true, orderId: order.id }, { status: 201 });

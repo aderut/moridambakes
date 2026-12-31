@@ -11,6 +11,7 @@ export default function HeroBistro() {
                     alt="Freshly baked celebration cakes and cupcakes"
                     fill
                     priority
+                    sizes="(max-width: 1023px) 100vw, 64px"
                     className="object-cover"
                 />
                 <div className="absolute inset-0 bg-cocoa/45" />
@@ -93,7 +94,7 @@ export default function HeroBistro() {
                         src="/images/hero-cake-2.jpg"
                         alt="Freshly baked celebration cakes and cupcakes"
                         fill
-                        priority
+                        sizes="50vw"
                         className="object-cover"
                     />
                     <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-paper to-transparent pointer-events-none" />

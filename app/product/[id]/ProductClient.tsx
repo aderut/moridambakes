@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useCart } from "@/app/cart/CartProvider";
@@ -23,6 +24,8 @@ type Product = {
   image: string | null;
   options: OptionGroup[] | null;
 };
+
+type Category = { id: string; name: string; slug: string; sort_order: number };
 
 function getImageSrc(image?: string | null) {
   if (!image) return null;
@@ -142,21 +145,70 @@ function makeLineId(
   return `${productId}__${base}`;
 }
 
-export default function ProductClient({ id }: { id: string }) {
+export default function ProductClient({
+  id,
+  initialProduct = null,
+  initialCategories = [],
+}: {
+  id: string;
+  initialProduct?: Product | null;
+  initialCategories?: Category[];
+}) {
   const { add } = useCart();
   const { toggle, has } = useWishlist();
 
-  const [product, setProduct] = useState<Product | null>(null);
-  const [imgSrc, setImgSrc] = useState<string | null>(null);
+  // The server hands over the product with the page, so the photo and details
+  // are there straight away. The fetches below only run as a fallback.
+  const [product, setProduct] = useState<Product | null>(() =>
+    initialProduct ? { ...initialProduct, options: normalizeOptionGroups(initialProduct.options) } : null
+  );
+  const [imgSrc, setImgSrc] = useState<string | null>(() =>
+    initialProduct ? getImageSrc(initialProduct.image) : null
+  );
   const [imgFailed, setImgFailed] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialProduct);
   const [err, setErr] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>(initialCategories);
 
-  const [selected, setSelected] = useState<Record<string, string[]>>({});
+  const [selected, setSelected] = useState<Record<string, string[]>>(() => {
+    const init: Record<string, string[]> = {};
+    if (initialProduct) {
+      normalizeOptionGroups(initialProduct.options).forEach((g) => (init[g.name] = []));
+    }
+    return init;
+  });
   const [optError, setOptError] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
+    if (initialCategories.length > 0) return;
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/categories", { cache: "no-store" });
+        const data = await safeJson(res);
+        if (alive && Array.isArray(data)) setCategories(data as Category[]);
+      } catch {
+        // category badge falls back to the raw category text below
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function categoryName(slug: string) {
+    const match = categories.find((c) => c.slug === slug);
+    if (match) return match.name;
+    return slug
+      .split(/[-_]/)
+      .filter(Boolean)
+      .map((w) => w[0].toUpperCase() + w.slice(1))
+      .join(" ");
+  }
+
+  useEffect(() => {
+    if (initialProduct && initialProduct.id === id) return;
     let alive = true;
 
     (async () => {
@@ -321,12 +373,17 @@ export default function ProductClient({ id }: { id: string }) {
             <div className="grid lg:grid-cols-2 gap-0 items-stretch">
               {/* Image */}
               <div className="bg-butter/60 relative">
-                <div className="h-[320px] sm:h-[420px] lg:h-full lg:min-h-[520px] w-full">
+                <div className="relative h-[320px] sm:h-[420px] lg:h-full lg:min-h-[520px] w-full">
                   {showImage ? (
-                    <img
+                    <Image
                         src={imgSrc!}
                         alt={product.title}
-                        className="w-full h-full object-cover"
+                        fill
+                        priority
+                        sizes="(max-width: 1024px) 100vw, 50vw"
+                        // photos hosted somewhere other than Supabase still show, just not resized
+                        unoptimized={/^https?:\/\//.test(imgSrc!) && !/^https:\/\/([^/]+\.)?(supabase\.co|images\.unsplash\.com)\//.test(imgSrc!)}
+                        className="object-cover"
                         onError={() => setImgFailed(true)}
                     />
                   ) : (
@@ -342,7 +399,7 @@ export default function ProductClient({ id }: { id: string }) {
               <div className="p-6 sm:p-10 flex flex-col border-t lg:border-t-0 lg:border-l border-dashed border-cocoa/20">
                 <div className="flex items-start justify-between gap-4">
                   <p className="font-ticket text-xs uppercase tracking-widest text-paprika-dark mb-2">
-                    {product.category === "cakes" ? "Cake" : "Small Chops"}
+                    {categoryName(product.category)}
                   </p>
                   <button
                     onClick={() =>

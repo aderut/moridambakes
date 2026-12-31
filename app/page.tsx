@@ -10,6 +10,9 @@ import NewsletterSignup from "@/app/components/NewsletterSignup";
 import CakeGallery from "@/app/components/CakeGallery";
 
 
+// Built ahead of time and refreshed every 30 seconds, so the page opens instantly
+export const revalidate = 30;
+
 export default function Home() {
     return (
         <>

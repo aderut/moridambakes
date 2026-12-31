@@ -1,5 +1,6 @@
 "use client";
 
+import { compressImage } from "@/app/lib/compressImage";
 import { useState } from "react";
 
 export default function LeaveReviewPage() {
@@ -13,7 +14,8 @@ export default function LeaveReviewPage() {
     const [error, setError] = useState<string | null>(null);
     const [done, setDone] = useState(false);
 
-    function handleFile(f: File | null) {
+    async function handleFile(original: File | null) {
+        const f = original ? await compressImage(original) : null;
         setFile(f);
         setPreview(f ? URL.createObjectURL(f) : null);
     }
