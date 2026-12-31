@@ -62,7 +62,7 @@ export default function Reviews() {
                             <div key={r.id} className="ticket-edge border border-cocoa/15 overflow-hidden flex flex-col">
                                 {r.image && (
                                     <div className="relative h-48 w-full bg-butter/60">
-                                        <Image src={r.image} alt={`Photo from ${r.name}`} fill className="object-cover" />
+                                        <Image src={r.image} alt={`Photo from ${r.name}`} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover" />
                                     </div>
                                 )}
                                 <div className="p-5 flex-1 flex flex-col">

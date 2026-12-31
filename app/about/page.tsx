@@ -84,6 +84,7 @@ export default function AboutPage() {
                         src="/images/about-spread.jpg"
                         alt="A cake, cupcakes, and small chops spread by Moridam Bakes"
                         fill
+                        sizes="(max-width: 768px) 100vw, 50vw"
                         className="object-cover"
                     />
                 </div>
@@ -93,7 +94,7 @@ export default function AboutPage() {
             <section className="max-w-[900px] mx-auto px-5 pb-14">
                 <div className="rounded-lg border border-cocoa/15 bg-butter/30 p-8 sm:p-10 flex flex-col sm:flex-row items-center gap-8 text-center sm:text-left">
                     <div className="h-32 w-32 rounded-full overflow-hidden shrink-0 border-2 border-cocoa/15 relative">
-                        <Image src="/images/ruth-founder.jpg" alt="Ruth, founder of Moridam Bakes" fill className="object-cover" />
+                        <Image src="/images/ruth-founder.jpg" alt="Ruth, founder of Moridam Bakes" fill sizes="(max-width: 768px) 100vw, 50vw" className="object-cover" />
                     </div>
                     <div>
                         <p className="font-ticket text-xs uppercase tracking-widest text-paprika-dark mb-1">
@@ -125,10 +126,10 @@ export default function AboutPage() {
             <section className="max-w-[1120px] mx-auto px-5 py-14">
                 <div className="grid sm:grid-cols-2 gap-5">
                     <div className="relative aspect-[4/3] rounded-lg overflow-hidden border border-cocoa/15 shadow-sm">
-                        <Image src="/images/hero-cake.jpg" alt="Custom cake made by Moridam Bakes" fill className="object-cover" />
+                        <Image src="/images/hero-cake.jpg" alt="Custom cake made by Moridam Bakes" fill sizes="(max-width: 768px) 100vw, 50vw" className="object-cover" />
                     </div>
                     <div className="relative aspect-[4/3] rounded-lg overflow-hidden border border-cocoa/15 shadow-sm">
-                        <Image src="/images/cake-review-2.jpg" alt="Celebration cake by Moridam Bakes" fill className="object-cover" />
+                        <Image src="/images/cake-review-2.jpg" alt="Celebration cake by Moridam Bakes" fill sizes="(max-width: 768px) 100vw, 50vw" className="object-cover" />
                     </div>
                 </div>
             </section>

@@ -2,6 +2,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 import { Fraunces, Work_Sans, Space_Mono } from "next/font/google";
 import SiteChrome from "@/app/components/SiteChrome";
+import PageTracker from "@/app/components/PageTracker";
 import { CartProvider } from "@/app/cart/CartProvider";
 import { WishlistProvider } from "@/app/cart/WishlistProvider";
 
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     return (
         <html lang="en" className={`${fraunces.variable} ${workSans.variable} ${spaceMono.variable}`}>
         <body className="flex min-h-screen flex-col font-body">
+        <PageTracker />
         <CartProvider>
         <WishlistProvider>
 

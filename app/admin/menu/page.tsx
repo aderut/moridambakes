@@ -1,13 +1,14 @@
 "use client";
 
+import { compressImage } from "@/app/lib/compressImage";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/app/lib/supabaseClient";
 
 /** ================= TYPES ================= */
-type MenuCategory = "cakes" | "smallchops";
-
 type Choice = { label: string; price: number };
+
+type Category = { id: string; name: string; slug: string; sort_order: number };
 
 type OptionGroup = {
   name: string;
@@ -32,15 +33,10 @@ type MenuItem = {
   title: string;
   description: string;
   price: number;
-  category: MenuCategory;
+  category: string;
   image?: string;
   options: OptionGroup[] | null;
 };
-
-const categories = [
-  { label: "Cakes", value: "cakes" },
-  { label: "Small Chops", value: "smallchops" },
-] as const;
 
 /** ================= OPTIONS HELPERS ================= */
 function safeJsonParseOptions(raw: any): OptionGroup[] {
@@ -83,10 +79,14 @@ function safeJsonParseOptions(raw: any): OptionGroup[] {
     .filter(Boolean) as OptionGroup[];
 }
 
-function normalizeCategory(rawCategory: string): MenuCategory {
+// Items saved before categories were admin-manageable may still have an
+// old free-text value like "cake" or "valentine" — fold those into the
+// "cakes" slug so they keep matching correctly. Anything else is already
+// a real category slug and is passed through as-is.
+function normalizeCategory(rawCategory: string): string {
   const raw = String(rawCategory || "").toLowerCase().trim();
-  if (raw === "cakes" || raw === "cake" || raw.includes("valentine")) return "cakes";
-  return "smallchops";
+  if (raw === "cake" || raw.includes("valentine")) return "cakes";
+  return raw || "cakes";
 }
 
 function toMenuItem(d: DbMenuItem): MenuItem {
@@ -121,14 +121,20 @@ function badId(id: unknown) {
  *  ✅ Path: menu/<random>.jpg
  *  ✅ Returns public URL saved into `image`
  */
-async function uploadMenuImage(file: File) {
+async function uploadMenuImage(originalFile: File) {
+  // Shrink phone photos first so the site loads fast
+  const file = await compressImage(originalFile);
   const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
   const safeName = `${Date.now()}-${Math.random().toString(16).slice(2)}.${ext}`;
   const path = `menu/${safeName}`;
 
   const { data, error } = await supabase.storage
     .from("menu_images")
-    .upload(path, file, { upsert: false });
+    .upload(path, file, {
+      upsert: false,
+      contentType: file.type || undefined,
+      cacheControl: "31536000", // file names are unique, so browsers can keep these a year
+    });
 
   if (error) throw error;
 
@@ -147,8 +153,17 @@ export default function AdminMenuPage() {
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
   const [price, setPrice] = useState<number>(0);
-  const [category, setCategory] = useState<MenuCategory>("cakes");
+  const [category, setCategory] = useState<string>("cakes");
   const [image, setImage] = useState("");
+
+  // ✅ Categories — admin-manageable, fetched from /api/admin/categories
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
 
   // ✅ NEW: upload state
   const [uploading, setUploading] = useState(false);
@@ -167,6 +182,18 @@ export default function AdminMenuPage() {
   const [error, setError] = useState<string | null>(null);
 
   const editing = useMemo(() => items.find((i) => i.id === editingId) ?? null, [items, editingId]);
+
+  function categoryName(slug: string) {
+    const match = categories.find((c) => c.slug === slug);
+    if (match) return match.name;
+    // Fallback for an old item whose category no longer matches any
+    // category row — show something readable rather than a raw slug.
+    return slug
+      .split(/[-_]/)
+      .filter(Boolean)
+      .map((w) => w[0].toUpperCase() + w.slice(1))
+      .join(" ");
+  }
 
   async function refresh() {
     setLoading(true);
@@ -190,16 +217,105 @@ export default function AdminMenuPage() {
     }
   }
 
+  async function refreshCategories() {
+    setCategoriesLoading(true);
+    setCategoriesError(null);
+
+    try {
+      const res = await fetch("/api/admin/categories", { cache: "no-store" });
+      const data = await safeJson(res);
+
+      if (!res.ok) {
+        if (res.status === 401) router.replace("/admin/login");
+        throw new Error((data as any)?.error || "Failed to load categories");
+      }
+
+      const list = Array.isArray(data) ? (data as Category[]) : [];
+      setCategories(list);
+
+      // If the currently-selected category (or the default "cakes") no
+      // longer exists, fall back to whatever is actually available so the
+      // form never silently submits a dangling category.
+      if (list.length > 0 && !list.some((c) => c.slug === category)) {
+        setCategory(list[0].slug);
+      }
+    } catch (e: any) {
+      setCategoriesError(e?.message || "Failed to load categories");
+    } finally {
+      setCategoriesLoading(false);
+    }
+  }
+
   useEffect(() => {
     refresh();
+    refreshCategories();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function addCategory() {
+    const name = newCategoryName.trim();
+    if (!name) {
+      setCategoriesError("Category name is required.");
+      return;
+    }
+
+    setAddingCategory(true);
+    setCategoriesError(null);
+
+    try {
+      const res = await fetch("/api/admin/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const data = await safeJson(res);
+
+      if (!res.ok) {
+        if (res.status === 401) router.replace("/admin/login");
+        throw new Error((data as any)?.error || "Failed to add category");
+      }
+
+      const created = data as Category;
+      setCategories((prev) => [...prev, created].sort((a, b) => a.sort_order - b.sort_order));
+      setCategory(created.slug);
+      setNewCategoryName("");
+      setShowAddCategory(false);
+    } catch (e: any) {
+      setCategoriesError(e?.message || "Failed to add category");
+    } finally {
+      setAddingCategory(false);
+    }
+  }
+
+  async function deleteCategory(c: Category) {
+    if (!confirm(`Delete the "${c.name}" category?`)) return;
+
+    setDeletingCategoryId(c.id);
+    setCategoriesError(null);
+
+    try {
+      const res = await fetch(`/api/admin/categories/${c.id}`, { method: "DELETE" });
+      const data = await safeJson(res);
+
+      if (!res.ok) {
+        if (res.status === 401) router.replace("/admin/login");
+        throw new Error((data as any)?.error || "Failed to delete category");
+      }
+
+      setCategories((prev) => prev.filter((x) => x.id !== c.id));
+    } catch (e: any) {
+      setCategoriesError(e?.message || "Failed to delete category");
+    } finally {
+      setDeletingCategoryId(null);
+    }
+  }
 
   function resetForm() {
     setEditingId(null);
     setTitle("");
     setDesc("");
     setPrice(0);
-    setCategory("cakes");
+    setCategory(categories[0]?.slug ?? "cakes");
     setImage("");
     setOptions([]);
 
@@ -355,17 +471,17 @@ export default function AdminMenuPage() {
   }
 
   return (
-    <div className="bg-[var(--bg)] min-h-screen py-10 font-body">
-      <div className="px-10 py-10">
+    <div className="bg-[var(--bg)] min-h-screen py-10 font-body overflow-x-hidden">
+      <div className="px-4 sm:px-6 lg:px-10 py-10">
         <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
+          <div className="min-w-0">
             <p className="font-ticket text-xs uppercase tracking-widest text-paprika-dark mb-1">
               Admin
             </p>
             <h1 className="text-3xl font-display font-semibold text-[var(--ink)]">Menu</h1>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             <button
               onClick={refresh}
               className="h-10 px-4 rounded-full border border-[var(--line)] bg-paper font-medium hover:border-paprika hover:text-paprika transition-colors"
@@ -390,9 +506,9 @@ export default function AdminMenuPage() {
           </div>
         )}
 
-        <div className="mt-8 grid lg:grid-cols-[0.95fr_1.05fr] gap-6">
+        <div className="mt-8 grid lg:grid-cols-[0.95fr_1.05fr] gap-6 min-w-0">
           {/* Left list */}
-          <div className="ticket-edge border border-[var(--line)] p-5">
+          <div className="ticket-edge border border-[var(--line)] p-5 min-w-0">
             <div className="font-display font-semibold text-lg text-[var(--ink)]">Menu Items</div>
 
             {items.length === 0 ? (
@@ -405,15 +521,15 @@ export default function AdminMenuPage() {
                   <div
                     key={i.id}
                     className={[
-                      "rounded-lg border p-4",
+                      "rounded-lg border p-4 min-w-0",
                       editingId === i.id ? "border-paprika bg-paprika/5" : "border-[var(--line)]",
                     ].join(" ")}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="font-display font-semibold text-cocoa">{i.title}</div>
+                    <div className="flex items-start justify-between gap-3 flex-wrap">
+                      <div className="min-w-0">
+                        <div className="font-display font-semibold text-cocoa break-words">{i.title}</div>
                         <div className="mt-1 text-xs text-cocoa/50 uppercase font-ticket">
-                          {i.category} • ₦{i.price.toLocaleString()}
+                          {categoryName(i.category)} • ₦{i.price.toLocaleString()}
                         </div>
                         <div className="mt-1 text-xs text-cocoa/50">
                           Options: <b>{i.options?.length ?? 0}</b>
@@ -451,13 +567,13 @@ export default function AdminMenuPage() {
                     <p className="mt-2 text-sm text-cocoa/60">{i.description}</p>
 
                     {i.image && (
-                      <div className="mt-2 flex items-center gap-3">
+                      <div className="mt-2 flex items-center gap-3 min-w-0">
                         <img
                           src={i.image}
                           alt={i.title}
-                          className="h-12 w-12 rounded-lg object-cover border border-[var(--line)]"
+                          className="h-12 w-12 rounded-lg object-cover border border-[var(--line)] shrink-0"
                         />
-                        <div className="text-xs text-cocoa/50 break-all">
+                        <div className="text-xs text-cocoa/50 break-all min-w-0">
                           Image: <span className="font-medium">{i.image}</span>
                         </div>
                       </div>
@@ -506,17 +622,85 @@ export default function AdminMenuPage() {
                 <Field label="Category">
                   <select
                     value={category}
-                    onChange={(e) => setCategory(e.target.value as MenuCategory)}
+                    onChange={(e) => setCategory(e.target.value)}
+                    disabled={categoriesLoading || categories.length === 0}
                     className="w-full h-11 rounded-xl border border-[var(--line)] px-3 outline-none focus:ring-2 focus:ring-[var(--color-accent)] bg-paper"
                   >
+                    {categories.length === 0 && <option value="">No categories yet</option>}
                     {categories.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}
+                      <option key={c.id} value={c.slug}>
+                        {c.name}
                       </option>
                     ))}
                   </select>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAddCategory((v) => !v)}
+                    className="mt-2 text-xs font-semibold text-paprika-dark hover:text-paprika underline underline-offset-4"
+                  >
+                    {showAddCategory ? "Cancel" : "+ Add new category"}
+                  </button>
+
+                  {showAddCategory && (
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addCategory();
+                          }
+                        }}
+                        placeholder="e.g. Pastries"
+                        className="flex-1 h-10 rounded-xl border border-[var(--line)] px-3 outline-none focus:ring-2 focus:ring-[var(--color-accent)] bg-paper text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={addCategory}
+                        disabled={addingCategory}
+                        className="h-10 px-4 rounded-xl bg-cocoa text-paper text-sm font-medium hover:bg-paprika transition-colors disabled:opacity-60 shrink-0"
+                      >
+                        {addingCategory ? "Adding…" : "Add"}
+                      </button>
+                    </div>
+                  )}
                 </Field>
               </div>
+
+              {categoriesError && (
+                <div className="text-sm text-paprika-dark">{categoriesError}</div>
+              )}
+
+              {categories.length > 0 && (
+                <details className="rounded-lg border border-[var(--line)] p-4">
+                  <summary className="cursor-pointer font-display font-semibold text-[var(--ink)] text-sm">
+                    Manage categories ({categories.length})
+                  </summary>
+                  <div className="mt-3 space-y-2">
+                    {categories.map((c) => (
+                      <div
+                        key={c.id}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] px-3 py-2"
+                      >
+                        <span className="text-sm text-cocoa">{c.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => deleteCategory(c)}
+                          disabled={deletingCategoryId === c.id}
+                          className="text-xs font-medium text-paprika-dark hover:text-paprika disabled:opacity-60"
+                        >
+                          {deletingCategoryId === c.id ? "Deleting…" : "Delete"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-cocoa/50">
+                    A category can only be deleted once no menu items are using it.
+                  </p>
+                </details>
+              )}
 
               {/* ✅ NEW: Image uploader + preview + URL */}
               <div className="rounded-lg border border-[var(--line)] p-4">

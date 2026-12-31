@@ -1,5 +1,6 @@
 "use client";
 
+import { compressImage } from "@/app/lib/compressImage";
 import { useState } from "react";
 
 const CAKE_TYPES = ["Birthday", "Wedding", "Anniversary", "Baby Shower", "Other"];
@@ -21,7 +22,8 @@ export default function CakeInquiryPage() {
     const [done, setDone] = useState(false);
     const [waMessage, setWaMessage] = useState<string | null>(null);
 
-    function handleFile(f: File | null) {
+    async function handleFile(original: File | null) {
+        const f = original ? await compressImage(original) : null;
         setFile(f);
         setPreview(f ? URL.createObjectURL(f) : null);
     }

@@ -154,7 +154,8 @@ export default function AdminOrdersPage() {
         String(o.order_number ?? "").toLowerCase().includes(query) ||
         String(o.id ?? "").toLowerCase().includes(query);
 
-      const matchStatus = statusFilter === "all" ? true : o.status === statusFilter;
+      const matchStatus =
+        statusFilter === "all" ? o.status !== "pending_payment" : o.status === statusFilter;
       return matchQ && matchStatus;
     });
   }, [orders, q, statusFilter]);
@@ -315,6 +316,7 @@ export default function AdminOrdersPage() {
   }
 
   const STATUS_LABEL: Record<string, string> = {
+    pending_payment: "Awaiting Payment",
     new: "New",
     prepping: "Prepping",
     ready: "Ready",
@@ -323,6 +325,7 @@ export default function AdminOrdersPage() {
   };
 
   const STATUS_COLOR: Record<string, string> = {
+    pending_payment: "bg-cocoa/10 text-cocoa/40",
     new: "bg-paprika/15 text-paprika-dark",
     prepping: "bg-butter text-crust",
     ready: "bg-stamp/15 text-stamp",
@@ -366,6 +369,7 @@ export default function AdminOrdersPage() {
               className="h-10 px-3.5 rounded-full border border-cocoa/20 bg-paper text-cocoa focus:outline-none focus:border-paprika"
             >
               <option value="all">All</option>
+              <option value="pending_payment">Awaiting Payment</option>
               <option value="new">New</option>
               <option value="prepping">Prepping</option>
               <option value="ready">Ready</option>

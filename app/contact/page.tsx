@@ -14,12 +14,12 @@ export default function ContactPage() {
                     <div className="ticket-edge border border-cocoa/15 p-6">
                         <div className="font-display font-semibold text-cocoa">Our Location</div>
                         <p className="mt-2 text-sm text-cocoa/60">
-                            12 Garden Avenue, Lagos (example)
+                            Port Harcourt, Rivers State
                         </p>
 
                         <div className="mt-4 font-display font-semibold text-cocoa">Hours</div>
                         <p className="mt-2 text-sm text-cocoa/60">
-                            Mon–Sun: 7:00am – 10:00pm
+                            Mon–Wed, Fri–Sat: 9:00am – 4:00pm
                         </p>
 
                         <div className="mt-4 font-display font-semibold text-cocoa">Phone</div>

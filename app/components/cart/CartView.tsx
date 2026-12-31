@@ -31,7 +31,7 @@ export default function CartView() {
                     >
                         <div className="relative w-full sm:w-24 h-44 sm:h-24 rounded-lg overflow-hidden bg-butter/60 shrink-0">
                             {it.image ? (
-                                <Image src={it.image} alt={it.title} fill className="object-cover" />
+                                <Image src={it.image} alt={it.title} fill sizes="96px" className="object-cover" />
                             ) : (
                                 <div className="absolute inset-0 grid place-items-center text-xs text-cocoa/40">
                                     No image

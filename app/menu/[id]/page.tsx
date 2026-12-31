@@ -29,7 +29,7 @@ export default async function MenuItemPage({
                     {/* Image */}
                     <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border border-[var(--line)] bg-paper">
                         {item.image ? (
-                            <Image src={item.image} alt={item.title} fill className="object-cover" />
+                            <Image src={item.image} alt={item.title} fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
                         ) : (
                             <div className="absolute inset-0 grid place-items-center text-cocoa/40 text-sm">
                                 No image

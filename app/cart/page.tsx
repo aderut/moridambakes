@@ -43,7 +43,7 @@ export default function CartPage() {
                     <div className="flex items-start gap-4 flex-1 min-w-0">
                       <div className="relative h-20 w-20 rounded-lg overflow-hidden bg-butter/60 shrink-0 border border-cocoa/10">
                         {i.image ? (
-                          <Image src={i.image} alt={i.title} fill className="object-cover" />
+                          <Image src={i.image} alt={i.title} fill sizes="96px" className="object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-crust/30 text-xs font-display italic">
                             No photo
